@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台北貓咪租屋處｜互動收租儀表板</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Controls -->
+    <header class="top-header card">
+      <div class="header-main">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 28L32 11L52 28V52C52 54.2091 50.2091 56 48 56H16C13.7909 56 12 54.2091 12 52V28Z" fill="#FFF3E6" stroke="#D97745" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M21 31L23 23L29 28H35L41 23L43 31C44.5 34 45 37.5 43.5 41C41.8 45 37.5 47 32 47C26.5 47 22.2 45 20.5 41C19 37.5 19.5 34 21 31Z" fill="#D97745"/>
+              <circle cx="27.5" cy="36" r="1.9" fill="#FFFDF9"/>
+              <circle cx="36.5" cy="36" r="1.9" fill="#FFFDF9"/>
+              <path d="M30.5 39.5L32 41L33.5 39.5" stroke="#FFFDF9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <h1>台北貓咪租屋處｜互動收租儀表板</h1>
+              <span id="modeBadge" class="mode-badge mode-demo" title="所有資料僅儲存在您的本機瀏覽器 localStorage">
+                範例展示模式
+              </span>
+            </div>
+            <p class="privacy-note">
+              <span class="privacy-dot" aria-hidden="true"></span>
+              所有資料僅儲存在本機瀏覽器 <code>localStorage</code>，絕不上傳雲端伺服器
+            </p>
+          </div>
+        </div>
+
+        <div class="header-actions" role="toolbar" aria-label="帳本管理操作">
+          <button type="button" id="btnImportJson" class="btn btn-secondary">
+            匯入 JSON 備份
+          </button>
+          <button type="button" id="btnExportJson" class="btn btn-secondary">
+            匯出 JSON 備份
+          </button>
+          <button type="button" id="btnRollover" class="btn btn-primary">
+            結轉下個月
+          </button>
+          <button type="button" id="btnResetDemo" class="btn btn-ghost">
+            重設為範例
+          </button>
+        </div>
+      </div>
+
+      <div class="billing-bar">
+        <div class="field-group">
+          <label for="billingDateInput">計費截止日</label>
+          <input type="date" id="billingDateInput" class="input-control">
+        </div>
+        <div class="field-group field-group-grow">
+          <label for="smsFooterInput">簡訊結尾附註（選填）</label>
+          <input
+            type="text"
+            id="smsFooterInput"
+            class="input-control"
+            placeholder="例如：匯款帳號末五碼 12345，匯款後請告知，謝謝！"
+            maxlength="140"
+          >
+        </div>
+      </div>
+    </header>
+
+    <!-- Summary KPI Cards -->
+    <section class="kpi-grid" aria-label="本月收租摘要">
+      <article class="kpi-card kpi-highlight">
+        <div class="kpi-label">總應收</div>
+        <div id="kpiGrandTotal" class="kpi-value tabular-nums">NT$ 0</div>
+        <div id="kpiGrandSub" class="kpi-sub">含房租與電費總計</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">房租合計</div>
+        <div id="kpiTotalRent" class="kpi-value tabular-nums">NT$ 0</div>
+        <div id="kpiRentSub" class="kpi-sub">固定月租加總</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">電費合計</div>
+        <div id="kpiTotalElectricity" class="kpi-value tabular-nums">NT$ 0</div>
+        <div id="kpiUsageSub" class="kpi-sub tabular-nums">總用電度數 0 度</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">收租進度</div>
+        <div id="kpiPaidProgress" class="kpi-value tabular-nums">0 / 0 間</div>
+        <div class="progress-track" aria-hidden="true">
+          <div id="kpiProgressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Room Cards Section -->
+    <section class="section-block" aria-labelledby="roomsHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="roomsHeading">各房電錶抄表與催繳簡訊</h2>
+          <p class="section-desc">修改電錶度數即即時重算電費、應付總額與簡訊內容</p>
+        </div>
+        <div class="section-actions">
+          <button type="button" id="btnAddRoom" class="btn btn-secondary">
+            ＋ 新增房間
+          </button>
+          <button type="button" id="btnCopyAllSms" class="btn btn-primary">
+            複製全部房客簡訊
+          </button>
+        </div>
+      </div>
+
+      <div id="roomsGrid" class="rooms-grid"></div>
+    </section>
+
+    <!-- Visualization Charts Section -->
+    <section class="section-block" aria-labelledby="chartsHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="chartsHeading">收租趨勢與費用結構分析</h2>
+          <p class="section-desc">滑鼠懸停或鍵盤聚焦資料點可查看詳細金額</p>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <!-- Chart 1: Monthly Trend -->
+        <article class="card chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>每月收租趨勢圖</h3>
+              <p class="chart-subtitle">追蹤各月總收租與個別房間歷史變化</p>
+            </div>
+            <div class="range-pills" role="group" aria-label="歷史時間範圍">
+              <button type="button" class="pill-btn is-active" data-range="6">近 6 個月</button>
+              <button type="button" class="pill-btn" data-range="12">近 12 個月</button>
+              <button type="button" class="pill-btn" data-range="all">全部歷史</button>
+            </div>
+          </div>
+          <div id="trendSeriesFilters" class="series-filters" aria-label="房間曲線篩選"></div>
+          <div id="trendChartContainer" class="chart-stage"></div>
+        </article>
+
+        <!-- Chart 2: Current Month Breakdown -->
+        <article class="card chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>本月各房費用結構</h3>
+              <p class="chart-subtitle">房租 vs 電費佔比分析</p>
+            </div>
+            <div class="chart-legend-inline" aria-hidden="true">
+              <span class="legend-item"><span class="swatch swatch-rent"></span>房租</span>
+              <span class="legend-item"><span class="swatch swatch-elec"></span>電費</span>
+            </div>
+          </div>
+          <div id="breakdownChartContainer" class="chart-stage"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- History Table Section -->
+    <section class="section-block card history-card" aria-labelledby="historyHeading">
+      <div class="history-top">
+        <div class="history-title-group">
+          <h2 id="historyHeading">歷史帳單紀錄表</h2>
+          <span id="historyCountBadge" class="count-badge">0 筆</span>
+        </div>
+        <div class="history-controls">
+          <input
+            type="search"
+            id="historySearchInput"
+            class="input-control input-sm"
+            placeholder="搜尋日期或房間名稱..."
+            aria-label="搜尋歷史紀錄"
+          >
+          <button type="button" id="btnToggleSort" class="btn btn-secondary btn-sm">
+            日期：新 → 舊
+          </button>
+          <button type="button" id="btnToggleHistory" class="btn btn-ghost btn-sm" aria-expanded="true">
+            收合表格
+          </button>
+        </div>
+      </div>
+
+      <div id="historyTableWrapper" class="table-wrapper">
+        <table id="historyTable" class="history-table">
+          <thead id="historyThead"></thead>
+          <tbody id="historyTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div id="importModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog card" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+      <div class="modal-header">
+        <h3 id="importModalTitle">匯入 JSON 備份</h3>
+        <button type="button" class="icon-close" data-close-modal="importModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">匯入的帳本僅會儲存在您本機瀏覽器的 <code>localStorage</code> 中。</p>
+        <div id="importDropZone" class="drop-zone" tabindex="0">
+          <p>拖曳 <code>.json</code> 備份檔到此處，或</p>
+          <label class="btn btn-secondary btn-sm file-label">
+            選擇檔案
+            <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+          </label>
+        </div>
+        <div class="field-group">
+          <label for="importJsonTextarea">或直接貼上 JSON 內容</label>
+          <textarea
+            id="importJsonTextarea"
+            class="input-control textarea-code"
+            rows="6"
+            placeholder='{"version": 1, "mode": "private", ...}'
+          ></textarea>
+        </div>
+        <div id="importErrorBox" class="inline-alert inline-alert-error" hidden role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="importModal">取消</button>
+        <button type="button" id="btnConfirmImport" class="btn btn-primary">確認匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rollover Confirmation Modal -->
+  <div id="rolloverModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog card" role="dialog" aria-modal="true" aria-labelledby="rolloverModalTitle">
+      <div class="modal-header">
+        <h3 id="rolloverModalTitle">結轉下個月</h3>
+        <button type="button" class="icon-close" data-close-modal="rolloverModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="rolloverSummaryText" class="modal-hint"></p>
+        <ul class="rollover-checklist">
+          <li>將本期各房應付總額寫入「歷史帳單紀錄表」</li>
+          <li>將各房的「本月電錶度數」設為下期的「上月電錶度數」</li>
+          <li>將各房的繳費狀態重設為「待繳費」</li>
+        </ul>
+        <div class="field-group">
+          <label for="nextBillingDateInput">下期計費截止日</label>
+          <input type="date" id="nextBillingDateInput" class="input-control">
+        </div>
+        <div id="rolloverErrorBox" class="inline-alert inline-alert-error" hidden role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="rolloverModal">取消</button>
+        <button type="button" id="btnConfirmRollover" class="btn btn-primary">確認結轉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit / Add Room Modal -->
+  <div id="roomModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog card" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
+      <div class="modal-header">
+        <h3 id="roomModalTitle">編輯房間設定</h3>
+        <button type="button" class="icon-close" data-close-modal="roomModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="roomSettingsForm" class="modal-body" novalidate>
+        <input type="hidden" id="editRoomId">
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label for="editRoomName">房間名稱</label>
+            <input type="text" id="editRoomName" class="input-control" required maxlength="30">
+          </div>
+          <div class="field-group">
+            <label for="editTenantName">房客稱呼</label>
+            <input type="text" id="editTenantName" class="input-control" required maxlength="30">
+          </div>
+          <div class="field-group">
+            <label for="editRoomRent">每月房租（元）</label>
+            <input type="number" id="editRoomRent" class="input-control" min="0" step="100" required>
+          </div>
+          <div class="field-group">
+            <label for="editRoomRate">每度電費（元/度）</label>
+            <input type="number" id="editRoomRate" class="input-control" min="0" step="0.5" required>
+          </div>
+        </div>
+        <div id="roomFormErrorBox" class="inline-alert inline-alert-error" hidden role="alert"></div>
+        <div class="modal-footer modal-footer-between">
+          <button type="button" id="btnDeleteRoom" class="btn btn-danger-ghost">移除此房間</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" data-close-modal="roomModal">取消</button>
+            <button type="submit" class="btn btn-primary">儲存設定</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal -->
+  <div id="resetModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog card" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+      <div class="modal-header">
+        <h3 id="resetModalTitle">重設為範例資料</h3>
+        <button type="button" class="icon-close" data-close-modal="resetModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">
+          確定要清除目前瀏覽器中的帳本資料，並還原為「範例展示模式」嗎？建議先匯出 JSON 備份以免資料遺失。
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="resetModal">取消</button>
+        <button type="button" id="btnConfirmReset" class="btn btn-danger">確認重設</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
