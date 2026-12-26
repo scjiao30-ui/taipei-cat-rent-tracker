@@ -15,13 +15,25 @@ import {
   loadState,
   parseImportedJson,
   resetToDemo,
-  saveState,
+  saveState as saveLocalState,
 } from "./storage.js";
 
 import { canonicalRoomName } from "./room-names.js";
+import { cloudConfig } from "./cloud-config.js";
+import { createCloudLedger } from "./cloud-ledger.js";
 
 /** @type {ReturnType<typeof loadState>} */
 let state = loadState();
+let cloudSession;
+let cloudRevision = 0;
+let cloudDirty = false;
+
+function saveState(nextState) {
+  if (!cloudSession) return saveLocalState(nextState);
+  if (cloudSession.role !== "owner") throw new Error("此帳號僅能查看");
+  cloudDirty = true;
+  document.getElementById("cloudStatus").textContent = "有變更尚未儲存到雲端";
+}
 
 // In-memory raw meter input drafts so typing empty/partial/negative values
 // triggers live validation without corrupting persisted numeric state.
@@ -587,6 +599,87 @@ function renderAll() {
   renderTrendSection();
   renderBreakdownOnly();
   renderHistoryTable();
+  if (cloudSession) applyCloudPermissions();
+}
+
+function applyCloudPermissions() {
+  const viewer = cloudSession.role === "viewer";
+  els.modeBadge.textContent = viewer ? "雲端帳本 · 唯讀" : "雲端帳本 · 房東";
+  els.modeBadge.removeAttribute("title");
+  document.getElementById("ledgerStorageNote").textContent = "雲端帳本限獲授權的帳號存取";
+  for (const control of document.querySelectorAll(
+    "#roomsGrid input, #roomsGrid [data-role='editRoom'], #btnAddRoom, #btnImportJson, #btnRollover, #billingDateInput, #smsFooterInput"
+  )) control.disabled = viewer;
+  els.btnResetDemo.disabled = true;
+}
+
+function bindCloudLedger() {
+  if (!cloudConfig.url || !cloudConfig.publishableKey) return;
+  const client = createCloudLedger(cloudConfig);
+  const controls = document.getElementById("cloudControls");
+  const form = document.getElementById("cloudLogin");
+  const status = document.getElementById("cloudStatus");
+  const save = document.getElementById("cloudSave");
+  const refresh = document.getElementById("cloudRefresh");
+  const logout = document.getElementById("cloudLogout");
+  controls.hidden = false;
+
+  const run = async (button, task) => {
+    button.disabled = true;
+    try { await task(); }
+    catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  };
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const fields = new FormData(form);
+    form.reset();
+    void run(form.querySelector("button"), async () => {
+      const session = await client.signIn(fields.get("email").trim(), fields.get("password"));
+      const ledger = await client.load(session.token);
+      if (!ledger && session.role === "viewer") throw new Error("房東尚未建立雲端帳本");
+      cloudSession = session;
+      cloudRevision = ledger?.revision ?? 0;
+      if (ledger) state = ledger.state;
+      meterDrafts.clear();
+      form.hidden = true;
+      save.hidden = session.role !== "owner";
+      refresh.hidden = logout.hidden = false;
+      status.textContent = ledger ? "已載入最新雲端帳本" : "首次設定：請確認是私人帳本，再點「儲存到雲端」";
+      renderAll();
+    });
+  });
+  save.addEventListener("click", () => void run(save, async () => {
+    if (state.rooms.some(room => Object.values(meterDrafts.get(room.id) ?? {}).some(value =>
+      !String(value).trim() || !Number.isFinite(Number(value)) || Number(value) < 0
+    ))) throw new Error("請先修正尚未完成的電錶輸入");
+    const draft = JSON.stringify(state);
+    cloudRevision = await client.save(cloudSession.token, cloudRevision, JSON.parse(draft));
+    cloudDirty = JSON.stringify(state) !== draft;
+    if (!cloudDirty) meterDrafts.clear();
+    status.textContent = cloudDirty ? "已儲存先前版本，另有變更待儲存" : "已儲存到雲端";
+  }));
+  refresh.addEventListener("click", () => void run(refresh, async () => {
+    if (cloudDirty || meterDrafts.size) throw new Error("請先處理未儲存的變更");
+    const ledger = await client.load(cloudSession.token);
+    if (cloudDirty || meterDrafts.size) throw new Error("請先處理未儲存的變更");
+    if (!ledger) throw new Error("房東尚未建立雲端帳本");
+    state = ledger.state;
+    cloudRevision = ledger.revision;
+    renderAll();
+    status.textContent = "已載入最新雲端帳本";
+  }));
+  logout.addEventListener("click", () => {
+    if ((cloudDirty || meterDrafts.size) && !window.confirm("尚有未儲存的變更，確定登出？")) return;
+    cloudDirty = false;
+    meterDrafts.clear();
+    window.location.reload();
+  });
+  window.addEventListener("beforeunload", event => {
+    if (!cloudSession || (!cloudDirty && !meterDrafts.size)) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
 }
 
 // Modals helpers
@@ -913,3 +1006,4 @@ function bindEvents() {
 
 bindEvents();
 renderAll();
+bindCloudLedger();

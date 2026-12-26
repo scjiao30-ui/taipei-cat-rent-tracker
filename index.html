@@ -8,6 +8,19 @@
 </head>
 <body>
   <div class="app-shell">
+    <section id="cloudControls" class="card billing-bar" aria-label="雲端帳本" hidden>
+      <form id="cloudLogin" class="field-group">
+        <label>登入電郵 <input name="email" type="email" autocomplete="username" required></label>
+        <label>帳本密碼 <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary">登入雲端帳本</button>
+      </form>
+      <div>
+        <button type="button" id="cloudSave" class="btn btn-primary" hidden>儲存到雲端</button>
+        <button type="button" id="cloudRefresh" class="btn btn-secondary" hidden>讀取最新帳本</button>
+        <button type="button" id="cloudLogout" class="btn btn-ghost" hidden>登出雲端</button>
+        <p id="cloudStatus" role="status"></p>
+      </div>
+    </section>
     <!-- Top Header & Controls -->
     <header class="top-header card">
       <div class="header-main">
@@ -28,7 +41,7 @@
                 範例展示模式
               </span>
             </div>
-            <p class="privacy-note">
+            <p class="privacy-note" id="ledgerStorageNote">
               <span class="privacy-dot" aria-hidden="true"></span>
               所有資料僅儲存在本機瀏覽器 <code>localStorage</code>，絕不上傳雲端伺服器
             </p>

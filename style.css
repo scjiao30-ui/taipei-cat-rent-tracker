@@ -169,6 +169,10 @@ body {
   gap: 8px;
 }
 
+#cloudControls[hidden], #cloudControls [hidden] {
+  display: none;
+}
+
 .billing-bar {
   display: flex;
   flex-wrap: wrap;

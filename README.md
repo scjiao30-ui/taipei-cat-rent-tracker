@@ -1,7 +1,13 @@
 # 台北貓咪租屋處｜互動收租儀表板
 
 這是一個零外部相依、可直接在瀏覽器離線運作或部署到 **GitHub Pages** 的靜態收租管理網頁。
-公開版本預設使用**匿名範例資料（`範例展示模式`）**，所有真實房客資料與歷史帳本皆以本機瀏覽器 `localStorage` 儲存，**不會**被上傳到 GitHub 或寫入公開程式碼中。
+公開版本預設使用**匿名範例資料（`範例展示模式`）**。本機模式將帳本儲存在瀏覽器。選擇登入雲端模式並儲存後，帳本存入具帳號權限的 Supabase 資料庫。真實帳本不進 GitHub。
+
+## 啟用雲端帳本
+
+1. 在指定的 Supabase 專案執行 `supabase/cloud-ledger.sql`，並從 Authentication 建立及確認房東帳號和各個獲授權的查看帳號。透過 SQL Editor 將各帳號的 Auth User UID 加入 `rent_tracker_access`，房東使用 `owner`，查看者使用 `viewer`。房東只允許一位。
+2. 在 `js/cloud-config.js` 填入專案 URL 與 public publishable key，再部署 GitHub Pages。
+3. 房東從已有私人帳本的瀏覽器登入，在首次讀取沒有雲端帳本時，核對歷史紀錄並按「儲存到雲端」。也可以先匯入可信的原始 JSON 備份。查看者以自己帳號登入後，可按「讀取最新帳本」取得最近一次已儲存的版本。
 
 ---
 
