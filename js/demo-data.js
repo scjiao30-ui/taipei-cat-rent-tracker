@@ -1,3 +1,5 @@
+import { canonicalRoomName, migrateHistoryEntry } from "./room-names.js";
+
 /**
  * Anonymized demo dataset for public display & GitHub Pages preview.
  * Contains zero real tenant names, room names, or meter readings.
@@ -120,11 +122,7 @@ export function createDemoState() {
     mode: "demo",
     billingDate: "2026-11-28",
     smsFooter: "",
-    rooms: DEMO_ROOMS.map((room) => ({ ...room })),
-    history: DEMO_HISTORY.map((entry) => ({
-      date: entry.date,
-      rooms: { ...entry.rooms },
-      total: entry.total,
-    })),
+    rooms: DEMO_ROOMS.map((room) => ({ ...room, name: canonicalRoomName(room.name) })),
+    history: DEMO_HISTORY.map(migrateHistoryEntry),
   };
 }

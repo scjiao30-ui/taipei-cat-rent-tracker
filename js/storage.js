@@ -1,5 +1,6 @@
 import { formatMonthDay } from "./calculator.js";
 import { createDemoState } from "./demo-data.js";
+import { canonicalRoomName, migrateHistoryEntry } from "./room-names.js";
 
 export const STORAGE_KEY = "taipei-cat-rent-tracker:v1";
 
@@ -86,7 +87,7 @@ export function parseImportedJson(jsonText) {
 
     return {
       id: typeof room.id === "string" ? room.id.trim() : `room-${index + 1}`,
-      name: room.name.trim(),
+      name: canonicalRoomName(room.name),
       tenantName: room.tenantName.trim(),
       previousMeter: room.previousMeter,
       currentMeter: room.currentMeter,
@@ -111,7 +112,7 @@ export function parseImportedJson(jsonText) {
     if (!isPlainObject(entry.rooms)) {
       throw new Error(`匯入失敗：${label}的各房金額（rooms）必須為物件`);
     }
-    const cleanRooms = {};
+    const cleanRooms = Object.create(null);
     for (const [roomName, amount] of Object.entries(entry.rooms)) {
       if (typeof amount !== "number" || !Number.isFinite(amount)) {
         throw new Error(`匯入失敗：${label}中「${roomName}」的金額必須為有效數字`);
@@ -122,11 +123,17 @@ export function parseImportedJson(jsonText) {
       throw new Error(`匯入失敗：${label}的總金額（total）必須為有效數字`);
     }
 
-    return {
+    if (entry.conflicts !== undefined && (!isPlainObject(entry.conflicts) ||
+      Object.values(entry.conflicts).some(amounts => !Array.isArray(amounts) || amounts.some(amount => !Number.isFinite(amount))))) {
+      throw new Error(`匯入失敗：${label}的待核對金額必須為有效數字清單`);
+    }
+
+    return migrateHistoryEntry({
       date: entry.date,
       rooms: cleanRooms,
       total: entry.total,
-    };
+      conflicts: entry.conflicts,
+    });
   });
 
   return {

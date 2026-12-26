@@ -96,16 +96,14 @@ if (!fs.existsSync(indexPath)) {
   }
 }
 
-// 3. Privacy guard: scan all tracked public files for forbidden real tenant/room/meter strings
+// 3. Privacy guard: scan public files for real tenant names and meter readings.
+// The owner approved the four room labels for display in the dashboard.
 // Encoded via code points so the guard script itself contains no plain-text private strings.
 const forbiddenTerms = [
   [0x85cd, 0x5c0f, 0x59d0], // real tenant 1
   [0x90b1, 0x5c0f, 0x59d0], // real tenant 2
   [0x5289, 0x5c0f, 0x59d0], // real tenant 3
   [0x9673, 0x5c0f, 0x59d0], // real tenant 4
-  [0x77e5, 0x8db3],         // real room 1
-  [0x5584, 0x89e3],         // real room 2
-  [0x611f, 0x6069],         // real room 4
   [0x32, 0x34, 0x38, 0x37, 0x30], // real meter 1
   [0x33, 0x31, 0x34, 0x35, 0x37], // real meter 2
 ].map((cps) => String.fromCodePoint(...cps));

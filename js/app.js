@@ -18,6 +18,8 @@ import {
   saveState,
 } from "./storage.js";
 
+import { canonicalRoomName } from "./room-names.js";
+
 /** @type {ReturnType<typeof loadState>} */
 let state = loadState();
 
@@ -561,9 +563,10 @@ function renderHistoryTable() {
       const cells = roomColumns
         .map((col) => {
           const val = entry.rooms?.[col];
+          const conflicts = Object.hasOwn(entry.conflicts ?? {}, col) ? entry.conflicts[col] : [];
           return `<td class="tabular-nums">${
             typeof val === "number" ? formatNtd(val) : "—"
-          }</td>`;
+          }${conflicts.length ? `<small><br>待核對：${conflicts.map(formatNtd).join("、")}</small>` : ""}</td>`;
         })
         .join("");
       return `
@@ -793,7 +796,7 @@ function bindEvents() {
   els.roomSettingsForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const id = els.editRoomId.value.trim();
-    const name = els.editRoomName.value.trim();
+    const name = canonicalRoomName(els.editRoomName.value);
     const tenantName = els.editTenantName.value.trim();
     const rent = Number(els.editRoomRent.value);
     const rate = Number(els.editRoomRate.value);
